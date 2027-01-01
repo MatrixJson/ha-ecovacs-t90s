@@ -36,7 +36,7 @@ def reset_device_classes() -> None:
     """Forget earlier device class registrations."""
     from custom_components.ecovacs_t90s import device_classes
 
-    for cls in ("833gj5", "zzzzzz"):
+    for cls in (*device_classes.EXTRA_DEVICE_CLASSES, "zzzzzz"):
         hardware._DEVICES.pop(cls, None)
         hardware._NOT_FOUND.discard(cls)
         device_classes._MAPPED.pop(cls, None)
@@ -119,11 +119,13 @@ async def test_device_class_mapping_internals_changed(
 ) -> None:
     """A changed deebot-client cache is reported instead of crashing."""
     from custom_components.ecovacs_t90s.device_classes import (
+        EXTRA_DEVICE_CLASSES,
         async_register_extra_device_classes,
     )
 
     twunby = await hardware.get_static_device_info("twunby")
     renamed_cache = {"twunby": twunby}
+    all_failed = dict.fromkeys(EXTRA_DEVICE_CLASSES, "failed")
 
     async def lookup(device_class: str) -> Any:
         return renamed_cache.get(device_class)
@@ -134,15 +136,15 @@ async def test_device_class_mapping_internals_changed(
         patch.object(hardware, "_DEVICES", new=None),
     ):
         result = await async_register_extra_device_classes()
-    assert result == {"833gj5": "failed"}
+    assert result == all_failed
     assert "internals of deebot_client.hardware changed" in caplog.text
 
     # The cache exists but the lookup ignores it: report and undo
     with patch.object(hardware, "get_static_device_info", lookup):
         result = await async_register_extra_device_classes()
-    assert result == {"833gj5": "failed"}
+    assert result == all_failed
     assert "ignored the registered capabilities" in caplog.text
-    assert "833gj5" not in hardware._DEVICES
+    assert not EXTRA_DEVICE_CLASSES.keys() & hardware._DEVICES.keys()
 
 
 @pytest.mark.usefixtures("reset_device_classes")
@@ -444,7 +446,11 @@ async def test_config_flow_cloud(hass: HomeAssistant, mock_authenticator: Mock) 
     assert len(data[CONF_DEVICE_ID]) == 8
     assert "live_view_pin" not in data
     assert data["account_credentials"]["access_token"] == "account_token"
-    assert result["options"] == {"live_view_pin": "4321", "auto_stop_minutes": 10}
+    assert result["options"] == {
+        "live_view_pin": "4321",
+        "auto_stop_minutes": 10,
+        "enable_raw_commands": False,
+    }
 
 
 @pytest.mark.usefixtures("mock_mqtt_client")
