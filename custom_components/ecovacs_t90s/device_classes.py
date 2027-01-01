@@ -36,6 +36,10 @@ _LOGGER = logging.getLogger(__name__)
 EXTRA_DEVICE_CLASSES: Final[Mapping[str, str]] = {
     # DEEBOT T90S PRO OMNI (Care Kit) -> DEEBOT T90 PRO OMNI
     "833gj5": "twunby",
+    # Other DEEBOT T90S PRO OMNI variants -> DEEBOT T90 PRO OMNI
+    "298z64": "twunby",
+    "jhb3cb": "twunby",
+    "p5dr5n": "twunby",
 }
 
 STATUS_NATIVE: Final = "native"

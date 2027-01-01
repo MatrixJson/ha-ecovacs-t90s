@@ -192,6 +192,9 @@
       }
     },
     "sensor": {
+      "current_room": {
+        "default": "mdi:floor-plan"
+      },
       "error": {
         "default": "mdi:alert-circle"
       },

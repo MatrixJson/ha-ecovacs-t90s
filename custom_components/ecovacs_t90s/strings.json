@@ -321,6 +321,14 @@
       }
     },
     "sensor": {
+      "current_room": {
+        "name": "Current room",
+        "state_attributes": {
+          "room_id": {
+            "name": "Room ID"
+          }
+        }
+      },
       "error": {
         "name": "Error",
         "state_attributes": {

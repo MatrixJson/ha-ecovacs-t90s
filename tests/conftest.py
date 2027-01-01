@@ -108,9 +108,8 @@ def mock_authenticator(device_records: list[dict[str, Any]]) -> Generator[Mock]:
     """Mock the authenticator class used by controller and config flow."""
     with (
         patch(
-            "custom_components.ecovacs_t90s.controller.Authenticator", autospec=True
+            "custom_components.ecovacs_t90s.login.Authenticator", autospec=True
         ) as mock,
-        patch("custom_components.ecovacs_t90s.config_flow.Authenticator", new=mock),
     ):
         authenticator = mock.return_value
         authenticator.authenticate.return_value = Credentials("token", "user_id", 0)

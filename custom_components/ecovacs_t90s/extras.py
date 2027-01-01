@@ -9,6 +9,8 @@
 - Keeps the values of these settings, updated from get answers, set commands
   and robot pushes (MQTT messages the robot sends, e.g. ``onWashInfo``).
 - Keeps the furniture of the active map (``getFurnitureInfo_V2``).
+- Works out which room the robot is in, from its position and the room
+  outlines of the active map (``rooms.py``).
 - Runs clean commands in the variant the robot understands (``clean_V2`` or
   ``clean``), falling back to the other one on ``20003``.
 - Holds the cloud connection state and the Matter twin (local fallback).
@@ -35,10 +37,12 @@ from deebot_client.events import (
     ErrorEvent,
     MapInfoEvent,
     PositionsEvent,
+    RoomsEvent,
     StateEvent,
     StationEvent,
 )
 from deebot_client.events.map import Map
+from deebot_client.models import Room
 from deebot_client.rs.map import PositionType, RotationAngle
 import orjson
 
@@ -73,6 +77,7 @@ from .problems import (
     parse_robot_errors,
     parse_station_errors,
 )
+from .rooms import RoomOutline, find_room_id, parse_room_outlines
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -81,6 +86,7 @@ _LOGGER = logging.getLogger(__name__)
 
 FEATURE_FURNITURE: Final = "furniture"
 FEATURE_POSITION: Final = "position"
+FEATURE_CURRENT_ROOM: Final = "current_room"
 FEATURE_CLEAN_LOG_IMAGE: Final = "clean_log_image"
 FEATURE_ACTIVE_MAP: Final = "active_map"
 
@@ -191,6 +197,10 @@ class DeviceExtras:
         self.active_map_id: str | None = None
         self.rotation: int = 0
         self.furniture: dict[str, list[FurnitureItem]] = {}
+        # Map id -> rooms of that map
+        self._room_outlines: dict[str, list[RoomOutline]] = {}
+        self._rooms: dict[str, dict[int, Room]] = {}
+        self._current_room_map_id: str | None = None
         self.message_hook_installed = False
         self.problems = ProblemTracker()
         # Robot message name -> count, for diagnostics
@@ -235,6 +245,7 @@ class DeviceExtras:
             )
             self._unsubs.append(events.subscribe(MapInfoEvent, self._on_map_info))
             self._unsubs.append(events.subscribe(PositionsEvent, self._on_positions))
+            self._unsubs.append(events.subscribe(RoomsEvent, self._on_rooms))
         if capabilities.clean.log:
             self._unsubs.append(events.subscribe(CleanLogEvent, self._on_clean_log))
         if capabilities.error:
@@ -620,12 +631,48 @@ class DeviceExtras:
             self._mark_supported(FEATURE_ACTIVE_MAP)
         if changed:
             self._notify(FEATURE_FURNITURE)
+            self._update_current_room()
         if map_id:
             self._schedule_furniture_refresh(force=changed)
 
     async def _on_map_info(self, event: MapInfoEvent) -> None:
         # The outline was (re)sent, e.g. after the map was edited
         self._schedule_furniture_refresh(force=False)
+        try:
+            outlines = parse_room_outlines(event.info)
+        except ValueError as err:
+            _LOGGER.debug("Cannot read the room outlines: %s", err)
+            return
+        if outlines:
+            self._room_outlines[event.map_id] = outlines
+            self._update_current_room()
+
+    async def _on_rooms(self, event: RoomsEvent) -> None:
+        self._rooms[event.map_id] = {room.id: room for room in event.rooms}
+        self._update_current_room()
+
+    def _update_current_room(self) -> None:
+        """Work out the room again after a new position, outline or name.
+
+        Between two rooms (in a doorway) the robot can be outside every
+        outline; the last room is kept until it is inside another one.
+        """
+        position = self.values.get(FEATURE_POSITION)
+        outlines = self._room_outlines.get(self.active_map_id or "")
+        rooms = self._rooms.get(self.active_map_id or "")
+        if position is None or not outlines or not rooms:
+            return
+        previous: Room | None = self.values.get(FEATURE_CURRENT_ROOM)
+        room_id = find_room_id(outlines, position["x"], position["y"])
+        same_map = self._current_room_map_id == self.active_map_id
+        if room_id is None and previous is not None and same_map:
+            room_id = previous.id
+        self._current_room_map_id = self.active_map_id
+        room = rooms.get(room_id) if room_id is not None else None
+        self._mark_supported(FEATURE_CURRENT_ROOM)
+        if room != previous:
+            self.values[FEATURE_CURRENT_ROOM] = room
+            self._notify(FEATURE_CURRENT_ROOM)
 
     def _schedule_furniture_refresh(self, *, force: bool) -> None:
         if self.features.get(FEATURE_FURNITURE) is FeatureStatus.UNSUPPORTED:
@@ -706,6 +753,7 @@ class DeviceExtras:
         }
         self._mark_supported(FEATURE_POSITION)
         self._notify(FEATURE_POSITION)
+        self._update_current_room()
 
     async def _on_clean_log(self, event: CleanLogEvent) -> None:
         logs = [log for log in event.logs if log.image_url]
@@ -730,7 +778,12 @@ class DeviceExtras:
             "settings": {
                 key: value
                 for key, value in self.values.items()
-                if key not in (FEATURE_POSITION, FEATURE_CLEAN_LOG_IMAGE)
+                if key
+                not in (
+                    FEATURE_POSITION,
+                    FEATURE_CURRENT_ROOM,
+                    FEATURE_CLEAN_LOG_IMAGE,
+                )
             },
             "maps": len(self.maps),
             "rotation": self.rotation,

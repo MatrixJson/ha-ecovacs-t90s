@@ -3,7 +3,8 @@
 Derived from the Home Assistant core ``ecovacs`` integration (Apache-2.0),
 see NOTICE. Changes: removed the legacy (XMPP) entities, added the live view
 status sensor (from ECOVACS Live View, MIT), the robot position sensors
-(created when the robot reports a position) and the local fallback sensor.
+(created when the robot reports a position), the current room sensor and the
+local fallback sensor.
 """
 
 from collections.abc import Callable, Mapping
@@ -23,6 +24,7 @@ from deebot_client.events import (
     TotalStatsEvent,
     station,
 )
+from deebot_client.models import Room
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -55,9 +57,12 @@ from .entity import (
     EcovacsLiveViewEntity,
     async_add_feature_entities,
 )
-from .extras import FEATURE_POSITION, DeviceExtras
+from .extras import FEATURE_CURRENT_ROOM, FEATURE_POSITION, DeviceExtras
 from .local_fallback import STATUS_AVAILABLE, STATUS_NOT_FOUND, STATUS_UNAVAILABLE
+from .rooms import room_name
 from .util import get_name_key, get_options, get_supported_entities
+
+_ATTR_ROOM_ID = "room_id"
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -268,6 +273,12 @@ POSITION_ENTITY_DESCRIPTIONS: tuple[EcovacsPositionSensorEntityDescription, ...]
 )
 
 
+CURRENT_ROOM_DESCRIPTION = SensorEntityDescription(
+    key="current_room",
+    translation_key="current_room",
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: EcovacsConfigEntry,
@@ -304,7 +315,15 @@ async def async_setup_entry(
         ]
 
     async_add_feature_entities(
-        hass, config_entry, async_add_entities, {FEATURE_POSITION: position_sensors}
+        hass,
+        config_entry,
+        async_add_entities,
+        {
+            FEATURE_POSITION: position_sensors,
+            FEATURE_CURRENT_ROOM: lambda device, extras: [
+                EcovacsCurrentRoomSensor(device, extras, CURRENT_ROOM_DESCRIPTION)
+            ],
+        },
     )
 
     if (live_view := controller.live_view) is not None:
@@ -444,6 +463,20 @@ class EcovacsPositionSensor(EcovacsExtrasEntity, SensorEntity):
     def _update_from_value(self, value: Any) -> None:
         if isinstance(value, Mapping):
             self._attr_native_value = self.entity_description.value_fn(value)
+
+
+class EcovacsCurrentRoomSensor(EcovacsExtrasEntity, SensorEntity):
+    """Name of the room the robot is in."""
+
+    _value_key = FEATURE_CURRENT_ROOM
+
+    def _update_from_value(self, value: Room | None) -> None:
+        if value is None:
+            self._attr_native_value = None
+            self._attr_extra_state_attributes = {}
+            return
+        self._attr_native_value = room_name(value, self.hass.config.language)
+        self._attr_extra_state_attributes = {_ATTR_ROOM_ID: value.id}
 
 
 class EcovacsLocalFallbackSensor(EcovacsEntity[DeviceExtras], SensorEntity):

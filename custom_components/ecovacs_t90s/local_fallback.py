@@ -82,9 +82,10 @@ def _matter_serials(device: dr.DeviceEntry) -> list[str]:
     """Return the serial numbers a Matter device entry carries."""
     serials = [device.serial_number] if device.serial_number else []
     serials.extend(
-        identifier.removeprefix(_MATTER_SERIAL_PREFIX)
-        for domain, identifier in device.identifiers
-        if domain == MATTER_DOMAIN and identifier.startswith(_MATTER_SERIAL_PREFIX)
+        identifier[1].removeprefix(_MATTER_SERIAL_PREFIX)
+        for identifier in device.identifiers
+        if identifier[0] == MATTER_DOMAIN
+        and identifier[1].startswith(_MATTER_SERIAL_PREFIX)
     )
     return serials
 
@@ -101,7 +102,8 @@ def find_matter_twin(
     suffix_matches: list[dr.DeviceEntry] = []
     normalized_serial = normalize_serial(serial)
     for device in device_registry.devices:
-        if not any(domain == MATTER_DOMAIN for domain, _ in device.identifiers):
+        # Some integrations register identifiers with more than two parts
+        if not any(identifier[0] == MATTER_DOMAIN for identifier in device.identifiers):
             continue
         other_serials = _matter_serials(device)
         if any(normalized_serial == normalize_serial(other) for other in other_serials):

@@ -231,7 +231,7 @@ def _resolve_target(hass: HomeAssistant, call: ServiceCall) -> tuple[Any, Device
     dids = (
         {
             identifier
-            for domain, identifier in device_entry.identifiers
+            for domain, identifier, *_ in device_entry.identifiers
             if domain == DOMAIN
         }
         if device_entry is not None

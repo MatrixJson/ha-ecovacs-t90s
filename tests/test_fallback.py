@@ -318,3 +318,18 @@ async def test_twin_without_feature(
     # Zones are cloud only: they are still sent to the cloud
     await vacuum_entity(hass).async_clean_zone([[0, 0, 100, -100]])
     assert robot.calls("clean_V2")[-1]["content"]["type"] == "freeClean"
+
+
+async def test_three_part_identifiers_of_other_devices(hass: HomeAssistant) -> None:
+    """Another integration's three-part identifier does not break the search."""
+    from homeassistant.helpers import device_registry as dr
+
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("other", "a", "b")}
+    )
+    assert find_matter_twin(hass, "0000000001") is None
+    twin = add_matter_twin(hass, serial="0000000001")
+    found = find_matter_twin(hass, "0000000001")
+    assert found is not None and twin in found

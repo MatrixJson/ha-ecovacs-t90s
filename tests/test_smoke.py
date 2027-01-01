@@ -96,11 +96,11 @@ async def test_device_class_mapping(caplog: pytest.LogCaptureFixture) -> None:
     )
 
     assert await hardware.get_static_device_info("833gj5") is None
-    assert await async_register_extra_device_classes() == {"833gj5": "mapped"}
+    assert await async_register_extra_device_classes({"833gj5": "twunby"}) == {"833gj5": "mapped"}
     assert await hardware.get_static_device_info(
         "833gj5"
     ) is await hardware.get_static_device_info("twunby")
-    assert await async_register_extra_device_classes() == {"833gj5": "mapped"}
+    assert await async_register_extra_device_classes({"833gj5": "twunby"}) == {"833gj5": "mapped"}
 
     # A natively supported class is left alone
     assert await async_register_extra_device_classes({"twunby": "yna5xi"}) == {
@@ -158,7 +158,7 @@ async def test_setup_t90s(
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR], caplog.text
     assert entry.state is ConfigEntryState.LOADED
     controller = entry.runtime_data
-    assert controller.device_class_status == {"833gj5": "mapped"}
+    assert controller.device_class_status["833gj5"] == "mapped"
     assert [d.device_info["did"] for d in controller.devices] == [DID]
     assert controller.not_supported == []
     assert DOMAIN not in hass.data

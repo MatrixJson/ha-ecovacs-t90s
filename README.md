@@ -25,8 +25,8 @@ and one device per robot:
 - more settings: mop wash water temperature, mop drying duration, cleaning
   speed, edge mopping, TrueDetect sensitivity, do not disturb, voice
   assistant, mop-only mode, automatic firmware updates, buttons to stop
-  washing/drying the mops, saved scenarios, robot position, the map of the
-  last clean job;
+  washing/drying the mops, saved scenarios, robot position, the room the
+  robot is in, the map of the last clean job;
 - actions `ecovacs_t90s.clean_zone` (rectangles and rooms in one job),
   `ecovacs_t90s.start_scenario` and the debug action
   `ecovacs_t90s.raw_command`.
@@ -274,6 +274,7 @@ questions.
 | Active map (only with more than one map) | `getCachedMapInfo` | `setCachedMapInfo {"act": "userchangemap", "userUsing": 1, "mid"}` |
 | Stop washing / drying the mops | – | `stationAction {"act": 4, "type": 4/2}` |
 | Position X/Y, Heading (disabled by default) | `getPos` / pushes | – |
+| Current room (keeps the last room in a doorway) | `getPos` and `MapInfo_V2` pushes | – |
 | Last clean map (image from the Ecovacs clean log) | clean logs | – |
 | Cloud connection, Local fallback (diagnostic) | – | – |
 

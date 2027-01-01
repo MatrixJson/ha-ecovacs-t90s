@@ -32,7 +32,6 @@ from deebot_client.exceptions import (
 )
 from deebot_client.models import AccountCredentials, ApiDeviceInfo, Credentials
 from deebot_client.mqtt_client import MqttClient, create_mqtt_config
-from deebot_client.util import md5
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -55,6 +54,7 @@ from .const import (
 )
 from .device_classes import STATUS_MAPPED, async_register_extra_device_classes
 from .extras import DeviceExtras, install_message_hook
+from .login import create_authenticator
 
 if TYPE_CHECKING:
     from .live_view_runtime import LiveViewRuntime
@@ -85,10 +85,11 @@ class EcovacsController:
             alpha_2_country=self._country,
             override_rest_url=rest_url,
         )
-        self._authenticator = Authenticator(
+        self._authenticator = create_authenticator(
             self._rest_config,
             config[CONF_USERNAME],
-            md5(config[CONF_PASSWORD]),
+            config[CONF_PASSWORD],
+            self_hosted=rest_url is not None,
             # Renewing with the stored account credentials avoids the password
             # login, which keeps asking some accounts for device verification
             account_credentials=(

@@ -23,7 +23,7 @@ from deebot_client.events import (
     StateEvent,
 )
 from deebot_client.events.map import Map
-from deebot_client.models import CleanAction, Room, State
+from deebot_client.models import CleanAction, State
 
 from homeassistant.components.vacuum import (
     Segment,
@@ -54,6 +54,7 @@ from .const import DOMAIN
 from .entity import EcovacsEntity
 from .extras import DeviceExtras
 from .local_fallback import matter_area_ids
+from .rooms import room_name
 from .util import get_name_key
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,8 +64,6 @@ _SEGMENTS_SEPARATOR = "_"
 CLOUD_TIMEOUT_WITH_FALLBACK = 15.0
 # Ask for the state again after a command, in case no push arrives
 STATE_REFRESH_DELAY = 10.0
-
-_ROOM_WORD = {"nl": "Kamer"}
 
 
 async def async_setup_entry(
@@ -98,14 +97,6 @@ _ATTR_CONTROL_PATH = "control_path"
 _ATTR_LOCAL_ENTITY = "local_fallback_entity_id"
 
 type LocalCall = tuple[str, dict[str, Any]]
-
-
-def room_name(room: Room, language: str) -> str:
-    """Return the room name, or "Room <id>" for rooms without a name."""
-    if name := room.name.strip():
-        return name
-    word = _ROOM_WORD.get(language.split("-", maxsplit=1)[0].lower(), "Room")
-    return f"{word} {room.id}"
 
 
 def _int_list(value: Any, what: str) -> list[int]:

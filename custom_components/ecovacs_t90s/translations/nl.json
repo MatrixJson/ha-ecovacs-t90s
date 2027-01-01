@@ -321,6 +321,14 @@
       }
     },
     "sensor": {
+      "current_room": {
+        "name": "Huidige kamer",
+        "state_attributes": {
+          "room_id": {
+            "name": "Kamer-ID"
+          }
+        }
+      },
       "error": {
         "name": "Fout",
         "state_attributes": {
